@@ -206,10 +206,34 @@ def irr(flows, values_end):
 
 
 # ------------------------------------------------------------------ stock ranking
-def sp500_rank(fin, cons):
+def sp500_rank(fin, cons, px=None, date=None):
+    """Value + momentum ranking of current S&P 500 members.
+    Until Nov 2026 the datasets/s-and-p-500-companies-financials file carried Price, Market Cap, 52-week range and P/E, P/S, P/B.
+    From the week of 30 Nov 2026 it carries SEC 10-K figures instead (Revenue, EPS Diluted, Stockholders Equity, Diluted Shares),
+    so the ratios are rebuilt here from our own daily closes (px, cut at the decision date): P/E = price / diluted EPS,
+    P/S = price x diluted shares / revenue, P/B = price x diluted shares / equity, 52-week range from the last 365 days."""
     f = pd.read_csv(fin).merge(pd.read_csv(cons)[['Symbol', 'GICS Sector']], on='Symbol', how='inner')   # current members only
-    f = f.dropna(subset=['Price', 'Market Cap', '52 Week High', '52 Week Low'])
+    if 'Price' not in f.columns:   # new SEC-based format: derive price fields from px
+        if px is None or px.empty: return []
+        cut = pd.Timestamp(date) if date else px.index[-1]
+        pr, hi_, lo_ = {}, {}, {}
+        for t in f.Symbol:
+            if t not in px: continue
+            s_ = px[t].dropna(); s_ = s_[s_.index <= cut]
+            if s_.empty or (cut - s_.index[-1]).days > 10: continue
+            y_ = s_[s_.index > cut - pd.Timedelta(days=365)]
+            pr[t], hi_[t], lo_[t] = float(s_.iloc[-1]), float(y_.max()), float(y_.min())
+        f['Price'] = f.Symbol.map(pr); f['52 Week High'] = f.Symbol.map(hi_); f['52 Week Low'] = f.Symbol.map(lo_)
+        f = f[f.Price >= 1]   # stale or reused tickers (see price_rank)
+        mcap = f.Price * f['Diluted Shares']
+        f['Market Cap'] = mcap
+        f['Price/Earnings'] = f.Price / f['EPS Diluted']
+        f['Price/Sales'] = (mcap / f.Revenue).where(f.Revenue > 0)
+        f['Price/Book'] = mcap / f['Stockholders Equity']
+        if 'Name' not in f.columns and 'Security' in f.columns: f['Name'] = f.Security
+    f = f.dropna(subset=['Price', '52 Week High', '52 Week Low'])
     f = f[f['52 Week High'] > f['52 Week Low']].copy()
+    if f.empty: return []
     f['sector'] = f['GICS Sector'].fillna('Unclassified')
     f['pe'] = f['Price/Earnings'].where(f['Price/Earnings'] > 0)
     f['ey'] = 1 / f.pe; f['sp'] = 1 / f['Price/Sales']; f['bp'] = (1 / f['Price/Book']).where(f['Price/Book'] > 0)
@@ -352,8 +376,6 @@ def run(S, D, research, fin, cons, log, offline=None):
     # PARA, WBD, HES, ... in Oct 2026), so its rows are only used for current members.
     cdf = pd.read_csv(cons)
     sp_members = [dict(ticker=str(x.Symbol), company=str(x.Security), sector=str(x['GICS Sector']), country='US') for _, x in cdf.iterrows()]
-    sp_rows = sp500_rank(fin, cons)
-    log(f'S&P 500: {len(sp_members)} members, {len(sp_rows)} with fundamentals')
     U = E[pick]['universe']
     members = {'sp500': sp_members, 'nasdaq100': uni['nasdaq100']['members'], 'europe': uni['europe']['members'],
                'japan': uni['japan']['members'], 'emerging': uni['emerging']['members']}
@@ -385,7 +407,14 @@ def run(S, D, research, fin, cons, log, offline=None):
     # a mid-week rerun must book at the decision Friday's close, not at today's prices (19 Nov 2026: a Thursday rerun valued
     # the demo and Keepers at Wednesday's stock prices under Friday's date)
     if not px.empty: px = px[px.index <= last_trading]
-    if U == 'sp500':
+    try:
+        sp_rows = sp500_rank(fin, cons, px, dstr)
+    except Exception as e:   # a format change upstream must not stop the weekly roll (5 Dec 2026)
+        log(f'WARN S&P 500 fundamentals unusable ({e!r}); ranking on prices only'); sp_rows = []
+    log(f'S&P 500: {len(sp_members)} members, {len(sp_rows)} with fundamentals')
+    if U == 'sp500' and not sp_rows: U_rank = 'price'
+    else: U_rank = U
+    if U_rank == 'sp500':
         pr = {r['ticker']: r for r in price_rank(members[U], px, dstr)}
         rows = []
         for r in sp_rows:
