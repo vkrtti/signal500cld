@@ -1,5 +1,12 @@
 # Changelog (newest first)
 
+## 2026-12-05
+- Health: the early-Saturday run (03:44 UTC) was green but its weekly roll failed (annotation: KeyError on Price/Market Cap/52 Week High/Low): datasets/s-and-p-500-companies-financials switched to SEC 10-K fields this week. Nothing was overwritten, but the 08:57 weekly-pick task ran on last week's data.
+- Fix: sp500_rank rebuilds price, 52-week range, P/E, P/S, P/B from our own closes cut at the decision Friday and the new 10-K fields; a broken fundamentals file now falls back to price-only ranking instead of stopping the roll. Weekly roll dispatched 10:49 UTC: decided 4 Dec, MSCI World unchanged, €60, meter +54, no NaN. Method data table explains the new source.
+- Bug: each roll recomputed the previous live week's amount and meter from Yahoo's revised closes (20 Nov: published €100, rewritten to €200 on 28 Nov). Published pick/amount/meter are now frozen; the old row is left for the owner to decide. Tied stock scores now sort deterministically (rerun swapped TRGP/MRNA order).
+- Research (first Saturday, R2, pre-registered E019/E020): buffer 0.15 → ETF 14.3%/yr Sharpe 0.87, regional 9.3%/0.59; 0.35 → 15.2%/0.92 and 9.7%/0.60; current 0.25 → 16.4%/0.98 and 9.6%/0.61. Both rejected. 0.25 peaks on the ETF set it was chosen on but not on regional data, so part of the ETF edge depends on that setting (Method says so). Variants in ip_variants / hist_rotation_variants; script tools/research/r2_buffer.py; 20 rows in EXPERIMENTS.csv. R3 postponed (no free 6-1 data).
+- Headlines: news.py also drops quote/holder pages, auto 'outperforms market' blurbs, price-target and first-person columns (5 of 62 titles).
+
 ## 2026-11-28
 - Health: Friday's scheduled run (04:06 UTC Sat) did the weekly roll for 27 Nov (MSCI World unchanged, €60, meter +29); all runs this week succeeded, no error annotations, no NaN, markets dated 27 Nov. The 08:57 weekly-pick task had synced every changed data file (diff per dataset + one blob cmp); only earnings_next (not in its list) was behind.
 - Verified (backlog P2): last week's late Saturday/Sunday crons (21 Nov 14:41 and 16:58, 22 Nov 14:41 UTC) logged daily updates only (news, markets, earnings, meta) and did not touch demo_ledger or pick_rank.

@@ -13,26 +13,28 @@ Update every weekly run from docs/data (weekly_history, live_vs_sp500, demo_valu
 | 2026-11-06 | MSCI World (unchanged) | −1.83 | −1.83 | −2.10 | 4,634.69 | 5,000 | 4,904.72 |
 | 2026-11-13 | MSCI World (unchanged) | +2.45 | +2.45 | +2.46 | 5,791.95 | 6,000 | 6,025.11 |
 | 2026-11-20 | MSCI World (unchanged) | −5.92 | −5.92 | −5.81 | 6,413.82 | 7,000 | 6,679.83 |
-| 2026-11-27 | MSCI World (unchanged) | +3.50 | +3.50 | +3.44 | 7,634.96 | 8,000 | 7,899.57 |
+| 2026-11-27 | MSCI World (unchanged) | +3.65 | +3.65 | +3.62 | 7,634.96 | 8,000 | 7,899.57 |
+| 2026-12-04 | MSCI World (unchanged) | +1.95 | +1.95 | +1.55 | 8,838.48 | 9,000 | 9,065.63 |
 
-Weekly % are next-week returns of the euro ETFs, Friday close to Friday close, from research_data/etf_daily.csv (EUNL 131.64 → 130.54 → 129.84 → 129.685 → 127.315 → 130.44 → 122.715 → 127.01; SXR8 751.32 → 740.78 → 738.04 → 734.62 → 719.16 → 736.84 → 694.06 → 717.94; Yahoo revised 20 Nov EUNL 122.965 → 122.715 and SXR8 695.62 → 694.06 after the early roll). Each row's 1w % is the week that ENDED on that date.
-Since live start (7 weeks of returns): pick (MSCI World) −3.52%, S&P 500 ETF −4.44%; pick vs MSCI World 0.0 points (the pick has been MSCI World every week), +0.92 points vs the S&P 500 ETF.
+Weekly % are next-week returns of the euro ETFs, Friday close to Friday close, from research_data/etf_daily.csv (EUNL 131.64 → 130.54 → 129.84 → 129.685 → 127.315 → 130.44 → 122.715 → 127.20 → 129.68; SXR8 751.32 → 740.78 → 738.04 → 734.62 → 719.16 → 736.84 → 694.06 → 719.18 → 730.32; Yahoo revised 27 Nov EUNL 127.01 → 127.20 and SXR8 717.94 → 719.18 after the early roll). Each row's 1w % is the week that ENDED on that date.
+Since live start (8 weeks of returns): pick (MSCI World) −1.49%, S&P 500 ETF −2.80%; pick vs MSCI World 0.0 points (the pick has been MSCI World every week), +1.31 points vs the S&P 500 ETF.
 
 ## Plan vs benchmarks (live_vs_sp500: weekly amount into the pick, 0.2% per buy)
-- Put in €620 → plan €617.76 (−0.36%), S&P 500 ETF €616.49 (−0.57%): plan +€1.27. (20 Nov amount was €200, meter +2; 27 Nov €60, meter +29.)
+- Put in €680 → plan €690.54 (+1.55%), S&P 500 ETF €686.90 (+1.01%): plan +€3.64. (4 Dec amount €60, meter +54.)
+- Caveat: the 20 Nov week counts €200, but the site published €100 that week; the 28 Nov roll recomputed it from revised closes. Fixed for future weeks on 5 Dec (published pick/amount/meter frozen); the old row stays as is (history files are never rewritten).
 
 ## Demo (EUR 1,000 a week)
-- €7,634.96 vs €8,000 deposited vs €7,899.57 in MSCI World: −€264.61 (was −€266.01).
+- €8,838.48 vs €9,000 deposited vs €9,065.63 in MSCI World: −€227.15 (was −€264.61).
 
 ## Free Money (% of a one-off stake since 9 Oct, after 0.2% per trade)
 | Line | Since 9 Oct | Last week |
 |---|---|---|
-| Keepers (A, official since 19 Nov) | −36.88% | about +0.8% |
-| Keepers + trend guard (B) | −36.88% (guard off, same as A) | about +0.8% |
-| Weekly long/short (previous; official until 19 Nov) | −13.45% (long −28.40%, short +0.94%) | +1.02% (long +4.73%, short −2.69%) |
-| The rule (index pick) | −3.71% | +3.50% |
-| S&P 500 | −4.63% | +3.44% |
-Week to 27 Nov: A and B still hold Recruit, APA, Targa (since 30 Oct −13.0/−12.7/−10.9%). This week's long/short: long BayCurrent, Takeda, Target; short Coinbase, Insulet, Skydance. Seven weeks: noise, no conclusions.
+| Keepers (A, official since 19 Nov) | −33.60% | about +5.2% |
+| Keepers + trend guard (B) | −33.60% (guard off, same as A) | about +5.2% |
+| Weekly long/short (previous; official until 19 Nov) | −9.71% (long −26.71%, short +7.28%) | +4.33% (long +2.36%, short +6.29%) |
+| The rule (index pick) | −1.69% | +1.95% |
+| S&P 500 | −2.99% | +1.55% |
+Week to 4 Dec: A and B still hold Recruit, APA, Targa (since 30 Oct −11.6/−14.1/−0.9%). This week's long/short: long BayCurrent, Target, Palo Alto Networks; short Coinbase, FIS, Oracle. Eight weeks: noise, no conclusions.
 
 ## Alert rule
 If the pick trails MSCI World by more than 5 points over 26 live weeks, put it first in the report and investigate.

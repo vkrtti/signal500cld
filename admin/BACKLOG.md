@@ -2,10 +2,12 @@
 Re-rank every run. Format: [priority] title — benefit / effort / notes. Move done items to CHANGELOG.md.
 
 ## Fixes and small wins
+- [P1] Owner decision: weekly_history's 20 Nov row says €100→€200 (published €100; rewritten by the 28 Nov roll before rows were frozen). live_vs_sp500 counts €200. Restoring it would rewrite a history file, so only on the owner's say-so — correctness / tiny.
+- [P2] Stock P/E etc. now come from annual 10-K figures (up to a year old). If a free quarterly/TTM source appears (SEC companyfacts is keyless but needs a User-Agent and ~500 requests), consider it — accuracy / medium.
 - [P3] earnings_next.json is not in the 'IndexPilot weekly pick' task's download list, so only this admin run syncs it to the dashboard. Add it to that prompt if the owner wants it synced at 08:57 too — reliability / tiny.
 - [P3] Check a weekly run log for 'FX fallback: TWD from FRED' only if Yahoo misses EURTWD=X; the code path is untested live (FRED blocked from this sandbox) — reliability / small.
 - [P2] Page size: dashboard document 246.4 KB of 256 KiB (28 Nov moved index-pick and timing prose to method.json). Next candidates via data-mhtml: the 'Why US data?' template (~0.6 KB), the demo 'Why this mix' cards, the history intro paragraphs — reliability / small.
-- [P2] Headline filter: the 28 Nov regex is keyword-based; next week skim news_feed for remaining personal-finance columns or quote pages, and check nothing real was dropped — quality / tiny.
+- [P3] Headline filter: skim news_feed monthly for new noise patterns (5 Dec added quote/holder pages, auto 'outperforms market' blurbs, price-target columns) — quality / tiny.
 - [P3] Hourly-bar fallback closes differed from Yahoo's official Friday close by ~0.1% (16 Oct EUNL 130.445 vs 130.54); the Sunday retry fixes the data. Consider deciding only on daily bars and letting Sunday retry instead — correctness / small.
 - [P3] Demo page "Why this mix" table: show when each worst fall happened (e.g. −50% (2007–09)) and name the columns "Worst fall from peak" — clarity / small.
 - [P3] sim_growth + sim_buying are ~300 KB together; if page load gets slow, thin them to every 2nd week before 2020 — speed / small.
@@ -20,7 +22,7 @@ Re-rank every run. Format: [priority] title — benefit / effort / notes. Move d
 - [R0c] After ~13 live weeks: do higher stock scores or the 'very jumpy' flag predict next-week returns of the picks?
 
 ## Research questions (first Saturday of the month; log in EXPERIMENTS.csv before running)
-- [R3] (Next: 2026-12-05.) Stock score variants testable on French US data (12-1 vs 6-1 momentum, adding low volatility).
+- [R7] (Next: 2027-01-02.) Free Money Keepers stand-in: sell rule −25% from peak vs −15% / none, on US momentum deciles 1927+ and the developed ex-US momentum portfolios 1991+ (two data sets) — needs a research.py download.
+- [R3] Stock score variants (12-1 vs 6-1 momentum, adding low volatility): postponed 5 Dec. French has no 6-1 sorts; low-vol only as US variance deciles from 1963 (50/50 blend with the top momentum decile is the testable proxy; needs a research.py download).
 - [R4] Demo stock count: 3 vs 5 stocks (French decile data as proxy).
-- [R2] Buffer sensitivity (note: R1 showed decision frequency barely matters once the buffer is there) of the risk-adjusted rule (0.15 / 0.25 / 0.35) — robustness only, adopt nothing unless all data sets agree.
 - [R5] Weekly amount tiers vs flat amount on 1927+ US data (2012–today: 13.2% vs 13.1% IRR, no real edge).

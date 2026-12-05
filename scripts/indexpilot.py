@@ -243,7 +243,7 @@ def sp500_rank(fin, cons, px=None, date=None):
     f['value'] = 0.5 * rk('ey') + 0.25 * rk('sp') + 0.25 * rk('bp')
     f['mom'] = f.groupby('sector')['range'].rank(pct=True)
     f['score'] = (0.5 * f.value + 0.5 * f.mom) * 100
-    f = f.sort_values('score', ascending=False).reset_index(drop=True)
+    f = f.sort_values(['score', 'Symbol'], ascending=[False, True], kind='mergesort').reset_index(drop=True)
     f['rank'] = np.arange(1, len(f) + 1)
     note = lambda x: 'P/E unusually low: verify' if pd.notna(x.pe) and x.pe < 6 else 'Loss-making' if pd.isna(x.pe) else ''
     return [dict(rank=int(x['rank']), ticker=x.Symbol, company=x.Name, sector=x.sector, score=round(x.score, 1),
@@ -280,7 +280,7 @@ def price_rank(members, px, date):
     # among all ranked stocks of the universe. Before 2026-11-19 the page squashed the raw ratio through a sigmoid, which put
     # every top stock at ~1.0 (and its signal at ~0.51).
     df['tq'] = (df.mom / pd.to_numeric(df.vol, errors='coerce')).rank(pct=True)
-    df = df.sort_values('score', ascending=False).reset_index(drop=True)
+    df = df.sort_values(['score', 'ticker'], ascending=[False, True], kind='mergesort').reset_index(drop=True)   # ties: deterministic order across reruns
     out = []
     for i, x in df.iterrows():
         note = 'Huge 1-year move: verify' if x.r1y > 3 else 'Down over 60% in a year' if x.r1y < -0.6 else ''

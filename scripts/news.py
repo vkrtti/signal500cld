@@ -36,7 +36,9 @@ for p in [p for p in (L('demo_positions') or []) if p.get('leg') == 'Stocks' and
 # Reader-letter advice columns ("My husband ...", "Should I sell ...?") and quote/profile pages are not market news.
 NOISE = re.compile(r"\bmy (husband|wife|mother|father|mom|dad|brother|sister|son|daughter|parents|kids|boyfriend|girlfriend|partner|family)\b"
                    r"|\bshould (i|we)\b|\b(am|will|can|do) i\b|^[‘'\"]?i[’']?(m|ve|d) |^[‘'\"]?i |\bmy (401|ira|retirement|savings|pension)"
-                   r"|who[’']s to blame|stock price, news, quote|stock quote|quote price and forecast", re.I)
+                   r"|who[’']s to blame|stock price, news, quote|stock quote|quote price and forecast"
+                   r"|stock major holders|stock forecast (&|and) analyst predictions|\b(out|under)performs (the )?(market|competitors)\s*$"
+                   r"|\bmy price target\b|\bI find (it|them)\b", re.I)
 
 
 def parse_date(s):
