@@ -344,7 +344,11 @@ def run(S, D, research, fin, cons, log, offline=None):
     H.loc[H.index[-1], 'pick'] = pick
     # history: keep published live rows, fill the rest from the backtest
     pub = {h['week']: h for h in stored if h.get('pick') and h['week'] >= LIVE_START}
-    weekly_history = [dict(r, week=w, pick=pub[w]['pick'] if w in pub and w != H.index[-1] else r['pick']) for w, r in H.to_dict('index').items()]
+    # the published decision (pick, amount, meter) of a live week is frozen: Yahoo revises Friday closes after the early roll,
+    # and until 5 Dec 2026 the next roll recomputed last week's amount from them (20 Nov: published EUR 100, rewritten to 200)
+    FROZEN = ('pick', 'amount', 'meter')
+    weekly_history = [dict(r, week=w, **({k: pub[w][k] for k in FROZEN if k in pub[w]} if w in pub and w != H.index[-1] else {}))
+                      for w, r in H.to_dict('index').items()]
 
     last = hist[-1]
     v, nf, sa, cu = (float(mac.iloc[-1][k]) for k in ['VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M'])
@@ -744,7 +748,9 @@ def run(S, D, research, fin, cons, log, offline=None):
              ('ret_nobuf', '52-week return, no buffer', on_h(buffered(r52, 0.0)), None), ('ret26', '26-week return, 5-point buffer', on_h(buffered(r26.dropna(), OLD_BUFFER)), None),
              ('ret_buf10', '52-week return, 10-point buffer', on_h(buffered(r52, 0.10)), None), ('riskadj_nobuf', 'Return per unit of risk, no buffer', nobuf, None),
              ('trend', '52-week return, 5-point buffer, MSCI World when below its 40-week line', old, 'world'),
-             ('riskadj_monthly', 'Return per unit of risk, 0.25 buffer, switch only on the last Friday of a month', on_h(buffered(sc52, BUFFER, True)), None)]
+             ('riskadj_monthly', 'Return per unit of risk, 0.25 buffer, switch only on the last Friday of a month', on_h(buffered(sc52, BUFFER, True)), None),
+             ('riskadj_buf15', 'Return per unit of risk, 0.15 buffer', on_h(buffered(sc52, 0.15)), None),   # E019 (rejected 2026-12-05)
+             ('riskadj_buf35', 'Return per unit of risk, 0.35 buffer', on_h(buffered(sc52, 0.35)), None)]   # E020 (rejected 2026-12-05)
     out['ip_variants'] = [dict(key=k, rule=nm, **var_stats(sq.ffill().bfill(), fb)) for k, nm, sq, fb in vrows]
     t2 = on_h(buffered2(sc52, BUFFER)).ffill().bfill()   # E017: two best indexes 50/50
     t2r = pd.Series([float(np.mean([R.loc[d, k] for k in pr_.split('+')])) for d, pr_ in t2.items()], index=H.index)

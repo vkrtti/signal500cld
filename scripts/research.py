@@ -232,7 +232,8 @@ def rotation(df):
                 ('ret_nobuf', '12-month return, no buffer', r12, 0.0, False), ('ret26', '6-month return, 5-point buffer', r6, 0.05, False),
                 ('ret_buf10', '12-month return, 10-point buffer', r12, 0.10, False), ('riskadj_nobuf', 'Return per unit of risk, no buffer', sc, 0.0, False),
                 ('trend', '12-month return, 5-point buffer, developed world when below its 10-month line', r12, 0.05, True),
-                ('pick_quarterly', 'Return per unit of risk, 0.25 buffer, switch only in Mar/Jun/Sep/Dec', sc, 0.25, False, True)]
+                ('pick_quarterly', 'Return per unit of risk, 0.25 buffer, switch only in Mar/Jun/Sep/Dec', sc, 0.25, False, True),
+                ('pick_buf15', 'Return per unit of risk, 0.15 buffer', sc, 0.15, False), ('pick_buf35', 'Return per unit of risk, 0.35 buffer', sc, 0.35, False)]   # E019/E020
     res = {}
     for k, nm, score, buf, tr, *q in variants: res[k] = (nm,) + path(score, buf, tr, bool(q and q[0]))
     ix = res['pick'][1].index
