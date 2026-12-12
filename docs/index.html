@@ -726,7 +726,7 @@
 
   <template id="rsh-t">
     <div class="tabs subtabs" role="tablist" aria-label="Research"><button role="tab" data-go="history" aria-selected="false">100 years of data</button><button role="tab" data-go="plans" aria-selected="false">10/20/30% plans</button><button role="tab" data-go="gauges" aria-selected="false">Market gauges</button></div>
-    <details class="whyus"><summary>Why is the research based on US data?</summary><p>IndexPilot itself works on six indexes worldwide. This research section is background: it uses US data because the US is the only market with free, reliable monthly data back to 1927 (Kenneth French data library), and because 2x/3x leveraged funds that a euro investor can buy exist mainly for US indexes. The gauges are American because US recessions, credit stress and the VIX move every stock market in the world. None of it decides which index you buy; it explains why the rules are built the way they are.</p></details>
+    <div data-mhtml="why_us"></div>
   </template>
   <!-- ================= 100-YEAR HISTORY ================= -->
   <section id="history" data-page hidden>
@@ -1032,17 +1032,13 @@
     </div>
 
     <h2 id="demo-rules-h">The rules</h2>
-    <div class="grid">
-      <div class="card"><h3>Core: 70%</h3><ul class="m"><li>Held in this week's main-index ETF (the Index pick page).</li><li>Sold and switched only when the pick switches, about once a year.</li><li>Each week's new €1,000 tops it up to 70%; it is only sold down if it grows above 80%.</li></ul></div>
-      <div class="card"><h3>Stocks: 30%</h3><ul class="m"><li>The 3 highest-ranked stocks of the main index, split by inverse volatility (calmer stocks get more); new money tops each up to its share.</li><li>A stock stays while it is in the top 20% of the ranking.</li><li>Sold if it drops out of the top 20%, falls 25% below its highest close since purchase, or the main index changes.</li></ul></div>
-      <div class="card"><h3>Left out on purpose</h3><ul class="m"><li><b>Shorts:</b> they lower the worst fall but cost more return than they add (table below).</li><li><b>Timing the index with the meter:</b> no timing rule beat staying invested.</li><li><b>Leverage:</b> near-total losses in the 100-year test.</li></ul></div>
-    </div>
+    <div class="grid"><div data-mhtml="demo_rules" style="display:contents"></div></div>
 
     <h2 id="demo-why-h">Why this mix: momentum stocks since 1927</h2>
     <p class="note">US stocks sorted each month by their 12-1 month return (Kenneth French data library, value-weighted, before costs). "Top momentum" = the strongest 10% of all US stocks; the demo holds only 3, so its results will swing much more.</p>
     <div class="card tbl">
       <table id="ov-table" data-source="hist_overlay" data-row-key="period">
-        <thead><tr><th data-field="period">Period</th><th data-field="market" class="n">100% market (%/yr)</th><th data-field="demo" class="n">Demo mix (%/yr)</th><th data-field="top" class="n">100% top momentum</th><th data-field="ls" class="n">With 15/15 long/short</th><th data-field="market_dd" class="n">Worst fall: market</th><th data-field="demo_dd" class="n">Demo mix</th><th data-field="ls_dd" class="n">Long/short</th></tr></thead>
+        <thead><tr><th data-field="period">Period</th><th data-field="market" class="n">100% market (%/yr)</th><th data-field="demo" class="n">Demo mix (%/yr)</th><th data-field="top" class="n">100% top momentum</th><th data-field="ls" class="n">With 15/15 long/short</th><th data-field="market_dd" class="n">Worst fall from peak: market</th><th data-field="demo_dd" class="n">Demo mix</th><th data-field="ls_dd" class="n">Long/short</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>

@@ -2,14 +2,15 @@
 Re-rank every run. Format: [priority] title — benefit / effort / notes. Move done items to CHANGELOG.md.
 
 ## Fixes and small wins
+- [P1] Owner decision: GitHub cron now fires up to ~13 h late, so the 08:57 UTC 'IndexPilot weekly pick' task has messaged stale data twice (5 and 12 Dec). Proposed fix (needs the owner, it is that task's prompt): its STEP 1 dispatches the weekly roll by REST when weekly_now.decided_on is not the latest Friday and waits for it to finish. Until then this admin run dispatches it — reliability / tiny.
 - [P1] Owner decision: weekly_history's 20 Nov row says €100→€200 (published €100; rewritten by the 28 Nov roll before rows were frozen). live_vs_sp500 counts €200. Restoring it would rewrite a history file, so only on the owner's say-so — correctness / tiny.
 - [P2] Stock P/E etc. now come from annual 10-K figures (up to a year old). If a free quarterly/TTM source appears (SEC companyfacts is keyless but needs a User-Agent and ~500 requests), consider it — accuracy / medium.
 - [P3] earnings_next.json is not in the 'IndexPilot weekly pick' task's download list, so only this admin run syncs it to the dashboard. Add it to that prompt if the owner wants it synced at 08:57 too — reliability / tiny.
 - [P3] Check a weekly run log for 'FX fallback: TWD from FRED' only if Yahoo misses EURTWD=X; the code path is untested live (FRED blocked from this sandbox) — reliability / small.
-- [P2] Page size: dashboard document 246.4 KB of 256 KiB (28 Nov moved index-pick and timing prose to method.json). Next candidates via data-mhtml: the 'Why US data?' template (~0.6 KB), the demo 'Why this mix' cards, the history intro paragraphs — reliability / small.
+- [P3] Page size: dashboard document 244.9 KB of 256 KiB (12 Dec moved demo rules + 'Why US data?' to method.json). Next candidates via data-mhtml: the history intro/warnbox paragraphs, the 10/20/30% plans notes — reliability / small.
 - [P3] Headline filter: skim news_feed monthly for new noise patterns (5 Dec added quote/holder pages, auto 'outperforms market' blurbs, price-target columns) — quality / tiny.
 - [P3] Hourly-bar fallback closes differed from Yahoo's official Friday close by ~0.1% (16 Oct EUNL 130.445 vs 130.54); the Sunday retry fixes the data. Consider deciding only on daily bars and letting Sunday retry instead — correctness / small.
-- [P3] Demo page "Why this mix" table: show when each worst fall happened (e.g. −50% (2007–09)) and name the columns "Worst fall from peak" — clarity / small.
+- [P3] Demo page "Why this mix" table: show when each worst fall happened (e.g. −50% (2007–09)); needs the dates in hist_overlay from research.py (headers renamed 12 Dec) — clarity / small.
 - [P3] sim_growth + sim_buying are ~300 KB together; if page load gets slow, thin them to every 2nd week before 2020 — speed / small.
 
 

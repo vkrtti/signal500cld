@@ -1,5 +1,11 @@
 # Changelog (newest first)
 
+## 2026-12-12
+- Health: no weekly roll had run by 10:47 UTC. GitHub's scheduler is now ~13 h late (Thursday's 22:30 UTC cron started Fri 11:42; Friday's had not started; the Saturday 06:17/09:47 crons had not fired). The 08:57 weekly-pick task therefore synced and messaged last week's data (second time after 5 Dec). Weekly roll dispatched 10:47 UTC: decided 11 Dec, MSCI World unchanged (score 1.19, S&P 500 1.12), €60, meter +25; no error annotations, no NaN, only the new weekly_history row changed; Friday closes present (EUNL 126.635, SXR8 713.62). Kenneth French data now runs to Oct 2026 (French revised past months by up to 1 point; normal).
+- Checked: Keepers A keeps APA at 75.7% of its peak (sell line 75%); state peak = entry for all three, consistent with weekly closes.
+- Dashboard: 44 datasets synced (the whole roll, plus plans_growth/plans_summary/plans_years, changed 14 Nov and never synced), then method and the page.
+- Page size (backlog P2): demo 'The rules' cards and the 'Why US data?' box moved to method.json (data-mhtml). Dashboard document 246.4 → 244.9 KB of 256 KiB. Demo table headers now say 'Worst fall from peak' (backlog P3, part).
+
 ## 2026-12-05
 - Health: the early-Saturday run (03:44 UTC) was green but its weekly roll failed (annotation: KeyError on Price/Market Cap/52 Week High/Low): datasets/s-and-p-500-companies-financials switched to SEC 10-K fields this week. Nothing was overwritten, but the 08:57 weekly-pick task ran on last week's data.
 - Fix: sp500_rank rebuilds price, 52-week range, P/E, P/S, P/B from our own closes cut at the decision Friday and the new 10-K fields; a broken fundamentals file now falls back to price-only ranking instead of stopping the roll. Weekly roll dispatched 10:49 UTC: decided 4 Dec, MSCI World unchanged, €60, meter +54, no NaN. Method data table explains the new source.
