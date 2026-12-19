@@ -126,15 +126,25 @@ def bls_unrate():
     if s.empty: raise RuntimeError('BLS returned no rows')
     return s
 
+def dbnomics_unrate():   # DBnomics mirrors the BLS series (keyless JSON API)
+    js = json.loads(get_text('https://api.db.nomics.world/v22/series/BLS/ln/LNS14000000?observations=1&format=json', 'unrate_dbnomics.json', tries=2, timeout=45))
+    d = js['series']['docs'][0]
+    s = pd.Series({pd.Timestamp(p_ + '-01'): float(v) for p_, v in zip(d['period'], d['value']) if v not in (None, 'NA')}).sort_index()
+    s = s[s.index >= '2008-01-01']
+    if s.empty: raise RuntimeError('DBnomics returned no rows')
+    return s
+
 def fallback(sid):
     c = cache_load(sid)
     if sid == 'NFCI':
         try: SOURCE[sid] = 'Chicago Fed'; return chicago_nfci()
         except Exception as e: log('WARN NFCI Chicago Fed', e)
     if sid in ('UNRATE', 'SAHMREALTIME') and c is None:
-        u = bls_unrate()
-        if sid == 'UNRATE': SOURCE[sid] = 'BLS'; return u
-        m3 = u.rolling(3).mean(); SOURCE[sid] = 'computed from BLS'
+        try: u, src = bls_unrate(), 'BLS'
+        except Exception as e:
+            print(f'::warning::BLS unemployment fallback failed: {str(e)[:150]}'); u, src = dbnomics_unrate(), 'DBnomics (BLS data)'
+        if sid == 'UNRATE': SOURCE[sid] = src; return u
+        m3 = u.rolling(3).mean(); SOURCE[sid] = 'computed from ' + src
         return (m3 - m3.shift(1).rolling(12).min()).dropna().round(2)
     if sid in YAHOO or sid == 'T10Y3M':
         if c is not None:
@@ -156,7 +166,7 @@ for sid in ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M', 'BAMLH0A0HYM2',
         if args.offline: continue
         try:
             S[sid] = fallback(sid); log(sid, 'fallback', SOURCE.get(sid), S[sid].index[-1].date(), S[sid].iloc[-1])
-        except Exception as e2: log('WARN no fallback for', sid, e2)
+        except Exception as e2: log('WARN no fallback for', sid, e2); print(f'::warning::{sid}: FRED and fallback failed ({str(e2)[:150]})')
 if SOURCE: print('::warning::FRED failed for ' + ', '.join(f'{k} ({v})' for k, v in SOURCE.items()) + '; used keyless fallbacks')
 # FRED's SP500 series often lags 1-2 sessions (seen 2026-10-24: last value 21 Oct). Top it up with Yahoo's ^GSPC closes
 # (yfinance, keyless) for the days after FRED's last date, so the markets table and the weekly roll use Friday's close.
@@ -182,7 +192,7 @@ try:
     open('work/fin.csv', 'w').write(get_text(GH + 's-and-p-500-companies-financials/main/data/constituents-financials.csv', 'fin.csv'))
     open('work/cons.csv', 'w').write(get_text(GH + 's-and-p-500-companies/main/data/constituents.csv', 'cons.csv'))
 except Exception as e:
-    fund_ok = False; log('WARN fundamentals', e)
+    fund_ok = False; log('WARN fundamentals', e); print(f'::warning::S&P 500 lists/fundamentals download failed ({str(e)[:150]})')
 
 last = lambda s: (float(s.iloc[-1]), s.index[-1].strftime('%Y-%m-%d'))
 
@@ -266,7 +276,7 @@ if args.weekly:
     need = ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M']
     if not fund_ok or any(k not in S for k in need):
         log('ERROR weekly roll skipped: missing', [k for k in need if k not in S], 'fundamentals' if not fund_ok else '')
-        print('::error::Weekly roll skipped: a data source failed. Last week\'s decision is kept; the Sunday retry will try again.')
+        print('::error::Weekly roll skipped: missing ' + ', '.join([k for k in need if k not in S] + ([] if fund_ok else ['S&P 500 lists/fundamentals'])) + '. Last week\'s decision is kept; the Sunday retry will try again.')
         open('work/summary.md', 'w').write('### Weekly roll skipped\n\nA data source failed; previous data kept.\n')
         sys.exit(0)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
