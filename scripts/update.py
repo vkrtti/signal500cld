@@ -58,9 +58,11 @@ LONG = {'VIXCLS': '2010-01-01', 'NFCI': '2010-01-01', 'SAHMREALTIME': '2010-01-0
 
 FRED_DOWN = [0]   # consecutive FRED series that failed every try; after 2, the rest get one short try (19 Dec 2026: FRED hung, runs took 30+ min)
 
+NEED = ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M']   # the weekly roll cannot run without these
+
 def fred(series, start=None):
     start = start or LONG.get(series, '2015-01-01')
-    down = FRED_DOWN[0] >= 2
+    down = FRED_DOWN[0] >= 2 and series not in NEED
     try:
         txt = get_text(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', series + '.csv', tries=1 if down else 3, timeout=20 if down else 45)
     except Exception:
@@ -106,46 +108,10 @@ def cache_load(sid):
     s = pd.read_csv(p, parse_dates=['date']).set_index('date').v.dropna()
     return s if len(s) else None
 
-def chicago_nfci():
-    txt = get_text('https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv', 'nfci_chicago.csv', tries=2, timeout=45)
-    df = pd.read_csv(io.StringIO(txt))
-    df = df[[df.columns[0], 'NFCI']].dropna(); df.columns = ['date', 'v']
-    df['date'] = pd.to_datetime(df.date); df['v'] = pd.to_numeric(df.v, errors='coerce')
-    s = df.dropna().set_index('date').v.sort_index()
-    return s[s.index >= LONG['NFCI']]
-
-def bls_unrate():
-    rows = []
-    for y0 in range(2008, TODAY.year + 1, 10):
-        body = json.dumps({'seriesid': ['LNS14000000'], 'startyear': str(y0), 'endyear': str(min(y0 + 9, TODAY.year))}).encode()
-        req = urllib.request.Request('https://api.bls.gov/publicAPI/v1/timeseries/data/', data=body, headers=dict(UA, **{'Content-Type': 'application/json'}))
-        with urllib.request.urlopen(req, timeout=45) as r: js = json.load(r)
-        for d in js['Results']['series'][0]['data']:
-            if d['period'].startswith('M') and d['period'] != 'M13': rows.append((pd.Timestamp(int(d['year']), int(d['period'][1:]), 1), float(d['value'])))
-    s = pd.Series(dict(rows)).sort_index()
-    if s.empty: raise RuntimeError('BLS returned no rows')
-    return s
-
-def dbnomics_unrate():   # DBnomics mirrors the BLS series (keyless JSON API)
-    js = json.loads(get_text('https://api.db.nomics.world/v22/series/BLS/ln/LNS14000000?observations=1&format=json', 'unrate_dbnomics.json', tries=2, timeout=45))
-    d = js['series']['docs'][0]
-    s = pd.Series({pd.Timestamp(p_ + '-01'): float(v) for p_, v in zip(d['period'], d['value']) if v not in (None, 'NA')}).sort_index()
-    s = s[s.index >= '2008-01-01']
-    if s.empty: raise RuntimeError('DBnomics returned no rows')
-    return s
-
 def fallback(sid):
+    # Only market prices come from a second source. NFCI, the Sahm rule and the like have no equal keyless twin:
+    # 19 Dec 2026 the Chicago Fed file had stopped at 24 Apr and a Sahm rule computed from BLS data read 0.37 vs FRED's -0.03.
     c = cache_load(sid)
-    if sid == 'NFCI':
-        try: SOURCE[sid] = 'Chicago Fed'; return chicago_nfci()
-        except Exception as e: log('WARN NFCI Chicago Fed', e)
-    if sid in ('UNRATE', 'SAHMREALTIME') and c is None:
-        try: u, src = bls_unrate(), 'BLS'
-        except Exception as e:
-            print(f'::warning::BLS unemployment fallback failed: {str(e)[:150]}'); u, src = dbnomics_unrate(), 'DBnomics (BLS data)'
-        if sid == 'UNRATE': SOURCE[sid] = src; return u
-        m3 = u.rolling(3).mean(); SOURCE[sid] = 'computed from ' + src
-        return (m3 - m3.shift(1).rolling(12).min()).dropna().round(2)
     if sid in YAHOO or sid == 'T10Y3M':
         if c is not None:
             add = yahoo_series(sid, c.index[-1] - pd.Timedelta(days=7))
@@ -158,15 +124,23 @@ def fallback(sid):
 
 # ---------------------------------------------------------------- fetch
 S = {}
-for sid in ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M', 'BAMLH0A0HYM2', 'DFF', 'DGS10', 'UNRATE', 'CPIAUCSL',
-            'NASDAQCOM', 'NASDAQ100', 'DJIA', 'NIKKEI225', 'DEXUSEU', 'DCOILBRENTEU', 'DTWEXBGS', 'CBBTCUSD']:
+ALL = ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M', 'BAMLH0A0HYM2', 'DFF', 'DGS10', 'UNRATE', 'CPIAUCSL',
+       'NASDAQCOM', 'NASDAQ100', 'DJIA', 'NIKKEI225', 'DEXUSEU', 'DCOILBRENTEU', 'DTWEXBGS', 'CBBTCUSD']
+for sid in ALL:
     try: S[sid] = fred(sid); log(sid, 'ok', S[sid].index[-1].date(), S[sid].iloc[-1])
-    except Exception as e:
-        log('WARN', sid, e)
-        if args.offline: continue
-        try:
-            S[sid] = fallback(sid); log(sid, 'fallback', SOURCE.get(sid), S[sid].index[-1].date(), S[sid].iloc[-1])
-        except Exception as e2: log('WARN no fallback for', sid, e2); print(f'::warning::{sid}: FRED and fallback failed ({str(e2)[:150]})')
+    except Exception as e: log('WARN', sid, e)
+# FRED fails intermittently (19 Dec 2026: some series loaded, others timed out): one more pass after a pause for the missing ones
+miss = [k for k in ALL if k not in S]
+if miss and not args.offline:
+    time.sleep(30); FRED_DOWN[0] = 0
+    for sid in miss:
+        try: S[sid] = fred(sid); log(sid, 'ok on second pass', S[sid].index[-1].date())
+        except Exception as e: log('WARN second pass', sid, e)
+for sid in ALL:
+    if sid in S or args.offline: continue
+    try:
+        S[sid] = fallback(sid); log(sid, 'fallback', SOURCE.get(sid), S[sid].index[-1].date(), S[sid].iloc[-1])
+    except Exception as e2: log('WARN no fallback for', sid, e2); print(f'::warning::{sid}: FRED and fallback failed ({str(e2)[:150]})')
 if SOURCE: print('::warning::FRED failed for ' + ', '.join(f'{k} ({v})' for k, v in SOURCE.items()) + '; used keyless fallbacks')
 # FRED's SP500 series often lags 1-2 sessions (seen 2026-10-24: last value 21 Oct). Top it up with Yahoo's ^GSPC closes
 # (yfinance, keyless) for the days after FRED's last date, so the markets table and the weekly roll use Friday's close.
@@ -273,10 +247,12 @@ if mk:
 
 # ---------------------------------------------------------------- weekly roll (Saturday run)
 if args.weekly:
-    need = ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M']
-    if not fund_ok or any(k not in S for k in need):
-        log('ERROR weekly roll skipped: missing', [k for k in need if k not in S], 'fundamentals' if not fund_ok else '')
-        print('::error::Weekly roll skipped: missing ' + ', '.join([k for k in need if k not in S] + ([] if fund_ok else ['S&P 500 lists/fundamentals'])) + '. Last week\'s decision is kept; the Sunday retry will try again.')
+    # the roll's history needs the official series: Yahoo is fine for the S&P 500 and VIX (same index), but the yield curve
+    # from ^TNX-^IRX flips sign around 0 in some weeks (changed ~100 backtest rows on 19 Dec 2026), so only FRED or our FRED copy.
+    bad = [k for k in NEED if k not in S or (k not in ('SP500', 'VIXCLS') and SOURCE.get(k) == 'Yahoo')]
+    if not fund_ok or bad:
+        log('ERROR weekly roll skipped: missing', bad, 'fundamentals' if not fund_ok else '')
+        print('::error::Weekly roll skipped: missing ' + ', '.join(bad + ([] if fund_ok else ['S&P 500 lists/fundamentals'])) + '. Last week\'s decision is kept; the Sunday retry will try again.')
         open('work/summary.md', 'w').write('### Weekly roll skipped\n\nA data source failed; previous data kept.\n')
         sys.exit(0)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -289,6 +265,9 @@ if args.weekly:
         open('work/summary.md', 'w').write(f'### Weekly roll failed\n\n{e}\n\nNothing was overwritten.\n')
         sys.exit(0)
     for n, obj in out.items(): save(n, obj)
+    # what the roll was built from; the workflow redoes a weekend roll that had to use fallbacks
+    json.dump({'decided_on': summary['date'], 'at': NOW, 'fallbacks': {k: SOURCE[k] for k in NEED if k in SOURCE}},
+              open(os.path.join(args.research, 'last_roll.json'), 'w'), indent=1)
     # archive this week's prices of the ranked stocks (our own price history for testing the picks later)
     try:
         yr_file = os.path.join(D, 'archive', f'prices_{summary["date"][:4]}.json'); os.makedirs(os.path.dirname(yr_file), exist_ok=True)
