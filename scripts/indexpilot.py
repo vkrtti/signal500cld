@@ -883,7 +883,7 @@ def run(S, D, research, fin, cons, log, offline=None):
                               amount=amount, tier=tier,
                               reason=f"MSCI World {dd * 100:.1f}% from its record; {'above' if wv >= tr else 'below'} its 40-week line; VIX {v:.1f}; NFCI {nf:.2f}; Sahm {sa:.2f}.",
                               world_close=round(wv, 2), world_trend=round(tr, 2), world_ath=round(at, 2), from_ath_pct=round(dd * 100, 2),
-                              vix=v, nfci=nf, sahm=sa, curve=cu, meter=meter, meter_label=label)]
+                              vix=round(v, 2), nfci=round(nf, 3), sahm=round(sa, 2), curve=round(cu, 2), meter=meter, meter_label=label)]
     out['weekly_history'] = weekly_history
     out['meter_now'] = meter_rows
     summary = dict(week_of=week_of, date=dstr, pick=e['index'], etf=e['etf'], switched=switched, amount=amount, tier=tier, meter=meter, label=label,

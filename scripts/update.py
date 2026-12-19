@@ -90,7 +90,7 @@ SOURCE = {}   # series -> where today's values came from, when not FRED
 def yahoo(ticker, start):
     import yfinance as yf
     g = yf.download(ticker, start=pd.Timestamp(start).strftime('%Y-%m-%d'), interval='1d', auto_adjust=False, progress=False)['Close']
-    g = (g.iloc[:, 0] if isinstance(g, pd.DataFrame) else g).dropna().astype(float)
+    g = (g.iloc[:, 0] if isinstance(g, pd.DataFrame) else g).dropna().astype(float).round(4)   # float32 noise: 17.389999389648438
     g.index = pd.to_datetime(g.index).tz_localize(None).normalize()
     return g[g.index < TODAY]   # finished sessions only
 
