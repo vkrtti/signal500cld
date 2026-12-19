@@ -42,22 +42,30 @@ def save(name, obj):
     json.dump(meta, open(os.path.join(D, 'meta.json'), 'w'), indent=1)
     log('saved', name)
 
-def get_text(url, offline_name):
+def get_text(url, offline_name, tries=4, timeout=60):
     if args.offline:
         return open(os.path.join(args.offline, offline_name)).read()
-    for attempt in range(4):
+    for attempt in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
                 return r.read().decode('utf-8')
         except Exception as e:
-            log(f'fetch failed ({attempt + 1}/4) {url}: {e}'); time.sleep(5 * (attempt + 1))
+            log(f'fetch failed ({attempt + 1}/{tries}) {url}: {e}')
+            if attempt + 1 < tries: time.sleep(5 * (attempt + 1))
     raise RuntimeError('could not fetch ' + url)
 
 LONG = {'VIXCLS': '2010-01-01', 'NFCI': '2010-01-01', 'SAHMREALTIME': '2010-01-01', 'T10Y3M': '2010-01-01', 'NASDAQCOM': '1971-01-01', 'NASDAQ100': '1986-01-01', 'NIKKEI225': '1960-01-01', 'DEXUSEU': '1999-01-01', 'CBBTCUSD': '2014-12-01', 'DCOILBRENTEU': '1987-01-01'}
 
+FRED_DOWN = [0]   # consecutive FRED series that failed every try; after 2, the rest get one short try (19 Dec 2026: FRED hung, runs took 30+ min)
+
 def fred(series, start=None):
     start = start or LONG.get(series, '2015-01-01')
-    txt = get_text(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', series + '.csv')
+    down = FRED_DOWN[0] >= 2
+    try:
+        txt = get_text(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', series + '.csv', tries=1 if down else 3, timeout=20 if down else 45)
+    except Exception:
+        FRED_DOWN[0] += 1; raise
+    FRED_DOWN[0] = 0
     df = pd.read_csv(io.StringIO(txt))
     df.columns = ['date', 'v']
     df['v'] = pd.to_numeric(df.v, errors='coerce')
@@ -66,26 +74,107 @@ def fred(series, start=None):
     if df.empty: raise RuntimeError('no rows for ' + series)
     return df.set_index('date').v
 
+# ---------------------------------------------------------------- fallbacks when FRED is down (all keyless)
+# 1. research_data/fred/<SERIES>.csv: our own copy of the series the weekly roll needs, refreshed on every weekly run.
+# 2. Yahoo Finance via yfinance for market series (tops up the copy, or the whole history if there is no copy).
+# 3. Chicago Fed's own NFCI file; BLS public API v1 for the unemployment rate (Sahm rule computed from it).
+FRED_CACHE = os.path.join(args.research, 'fred')
+CACHED = ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M', 'DGS10', 'UNRATE']
+YAHOO = {'SP500': '^GSPC', 'VIXCLS': '^VIX', 'DGS10': '^TNX', 'NASDAQCOM': '^IXIC', 'NASDAQ100': '^NDX', 'DJIA': '^DJI',
+         'NIKKEI225': '^N225', 'DEXUSEU': 'EURUSD=X', 'DCOILBRENTEU': 'BZ=F', 'CBBTCUSD': 'BTC-USD'}
+TODAY = pd.Timestamp(dt.datetime.now(dt.timezone.utc).date())
+SOURCE = {}   # series -> where today's values came from, when not FRED
+
+def yahoo(ticker, start):
+    import yfinance as yf
+    g = yf.download(ticker, start=pd.Timestamp(start).strftime('%Y-%m-%d'), interval='1d', auto_adjust=False, progress=False)['Close']
+    g = (g.iloc[:, 0] if isinstance(g, pd.DataFrame) else g).dropna().astype(float)
+    g.index = pd.to_datetime(g.index).tz_localize(None).normalize()
+    return g[g.index < TODAY]   # finished sessions only
+
+def yahoo_series(sid, start):
+    pct = lambda s: s / 10 if len(s) and float(s.median()) > 20 else s   # CBOE yield indexes were once quoted x10
+    if sid == 'T10Y3M':   # 10-year minus 13-week Treasury yield (^IRX is a bill rate, close to FRED's 3-month yield)
+        a, b = pct(yahoo('^TNX', start)), pct(yahoo('^IRX', start))
+        return (a - b).dropna().round(2)
+    s = yahoo(YAHOO[sid], start)
+    return pct(s) if sid == 'DGS10' else s
+
+def cache_load(sid):
+    p = os.path.join(FRED_CACHE, sid + '.csv')
+    if not os.path.exists(p): return None
+    s = pd.read_csv(p, parse_dates=['date']).set_index('date').v.dropna()
+    return s if len(s) else None
+
+def chicago_nfci():
+    txt = get_text('https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv', 'nfci_chicago.csv', tries=2, timeout=45)
+    df = pd.read_csv(io.StringIO(txt))
+    df = df[[df.columns[0], 'NFCI']].dropna(); df.columns = ['date', 'v']
+    df['date'] = pd.to_datetime(df.date); df['v'] = pd.to_numeric(df.v, errors='coerce')
+    s = df.dropna().set_index('date').v.sort_index()
+    return s[s.index >= LONG['NFCI']]
+
+def bls_unrate():
+    rows = []
+    for y0 in range(2008, TODAY.year + 1, 10):
+        body = json.dumps({'seriesid': ['LNS14000000'], 'startyear': str(y0), 'endyear': str(min(y0 + 9, TODAY.year))}).encode()
+        req = urllib.request.Request('https://api.bls.gov/publicAPI/v1/timeseries/data/', data=body, headers=dict(UA, **{'Content-Type': 'application/json'}))
+        with urllib.request.urlopen(req, timeout=45) as r: js = json.load(r)
+        for d in js['Results']['series'][0]['data']:
+            if d['period'].startswith('M') and d['period'] != 'M13': rows.append((pd.Timestamp(int(d['year']), int(d['period'][1:]), 1), float(d['value'])))
+    s = pd.Series(dict(rows)).sort_index()
+    if s.empty: raise RuntimeError('BLS returned no rows')
+    return s
+
+def fallback(sid):
+    c = cache_load(sid)
+    if sid == 'NFCI':
+        try: SOURCE[sid] = 'Chicago Fed'; return chicago_nfci()
+        except Exception as e: log('WARN NFCI Chicago Fed', e)
+    if sid in ('UNRATE', 'SAHMREALTIME') and c is None:
+        u = bls_unrate()
+        if sid == 'UNRATE': SOURCE[sid] = 'BLS'; return u
+        m3 = u.rolling(3).mean(); SOURCE[sid] = 'computed from BLS'
+        return (m3 - m3.shift(1).rolling(12).min()).dropna().round(2)
+    if sid in YAHOO or sid == 'T10Y3M':
+        if c is not None:
+            add = yahoo_series(sid, c.index[-1] - pd.Timedelta(days=7))
+            add = add[add.index > c.index[-1]]
+            SOURCE[sid] = 'our copy + Yahoo' if len(add) else 'our copy'
+            return pd.concat([c, add]).sort_index()
+        SOURCE[sid] = 'Yahoo'; return yahoo_series(sid, LONG.get(sid, '2015-01-01'))
+    if c is not None: SOURCE[sid] = 'our copy'; return c
+    raise RuntimeError('no fallback for ' + sid)
+
 # ---------------------------------------------------------------- fetch
 S = {}
 for sid in ['SP500', 'VIXCLS', 'NFCI', 'SAHMREALTIME', 'T10Y3M', 'BAMLH0A0HYM2', 'DFF', 'DGS10', 'UNRATE', 'CPIAUCSL',
             'NASDAQCOM', 'NASDAQ100', 'DJIA', 'NIKKEI225', 'DEXUSEU', 'DCOILBRENTEU', 'DTWEXBGS', 'CBBTCUSD']:
     try: S[sid] = fred(sid); log(sid, 'ok', S[sid].index[-1].date(), S[sid].iloc[-1])
-    except Exception as e: log('WARN', sid, e)
+    except Exception as e:
+        log('WARN', sid, e)
+        if args.offline: continue
+        try:
+            S[sid] = fallback(sid); log(sid, 'fallback', SOURCE.get(sid), S[sid].index[-1].date(), S[sid].iloc[-1])
+        except Exception as e2: log('WARN no fallback for', sid, e2)
+if SOURCE: print('::warning::FRED failed for ' + ', '.join(f'{k} ({v})' for k, v in SOURCE.items()) + '; used keyless fallbacks')
 # FRED's SP500 series often lags 1-2 sessions (seen 2026-10-24: last value 21 Oct). Top it up with Yahoo's ^GSPC closes
 # (yfinance, keyless) for the days after FRED's last date, so the markets table and the weekly roll use Friday's close.
-if 'SP500' in S and not args.offline:
+if 'SP500' in S and 'SP500' not in SOURCE and not args.offline:
     try:
-        import yfinance as yf
-        g = yf.download('^GSPC', start=(S['SP500'].index[-1] - pd.Timedelta(days=7)).strftime('%Y-%m-%d'), interval='1d', auto_adjust=False, progress=False)['Close']
-        g = (g.iloc[:, 0] if isinstance(g, pd.DataFrame) else g).dropna()
-        g.index = pd.to_datetime(g.index).tz_localize(None).normalize()
-        today = pd.Timestamp(dt.datetime.now(dt.timezone.utc).date())
-        add = g[(g.index > S['SP500'].index[-1]) & (g.index < today)]   # finished sessions only
+        add = yahoo('^GSPC', S['SP500'].index[-1] - pd.Timedelta(days=7))
+        add = add[add.index > S['SP500'].index[-1]]
         if len(add):
-            S['SP500'] = pd.concat([S['SP500'], add.astype(float)]).sort_index(); log('SP500 topped up from ^GSPC', [d.date().isoformat() for d in add.index])
+            S['SP500'] = pd.concat([S['SP500'], add]).sort_index(); log('SP500 topped up from ^GSPC', [d.date().isoformat() for d in add.index])
     except Exception as e:
         log('WARN ^GSPC top-up', e)
+# refresh our copy of the roll's series (weekly runs, or when a copy is missing) from FRED data only, so it stays the official series
+if not args.offline:
+    os.makedirs(FRED_CACHE, exist_ok=True)
+    for sid in CACHED:
+        p = os.path.join(FRED_CACHE, sid + '.csv')
+        if sid in S and sid not in SOURCE and (args.weekly or not os.path.exists(p)):
+            S[sid].rename('v').rename_axis('date').to_csv(p, float_format='%.4f')
 GH = 'https://raw.githubusercontent.com/datasets/'
 os.makedirs('work', exist_ok=True)
 fund_ok = True
@@ -155,14 +244,14 @@ def market_row(key, name, group, s, unit='', note=''):
                 max_dd=round(float(eq.min()) * 100, 1), spark=[round(float(v), 2) for v in wk.values], unit=unit, note=note)
 mk = []
 if 'SP500' in S:
-    mk.append(market_row('spx', 'S&P 500', 'US stocks', S['SP500'], 'pts'))
+    mk.append(market_row('spx', 'S&P 500', 'US stocks', S['SP500'], 'pts', f'(today from {SOURCE["SP500"]}: FRED unavailable)' if 'SP500' in SOURCE else ''))
 for sid, key, name, group, unit, note in [('NASDAQCOM', 'nasdaq', 'Nasdaq Composite', 'US stocks', 'pts', ''), ('NASDAQ100', 'ndx', 'Nasdaq-100', 'US stocks', 'pts', 'Largest 100 non-financial Nasdaq stocks'),
                                           ('DJIA', 'dow', 'Dow Jones Industrial Average', 'US stocks', 'pts', '30 large US companies'), ('NIKKEI225', 'nikkei', 'Nikkei 225', 'World stocks', 'pts', 'Japan, in yen'),
                                           ('DEXUSEU', 'eurusd', 'Euro / US dollar', 'Currencies & commodities', '$ per €', 'Up = euro stronger, which lowers your US returns in euros'),
                                           ('DTWEXBGS', 'usd', 'US dollar index (broad)', 'Currencies & commodities', 'index', ''), ('DCOILBRENTEU', 'brent', 'Brent crude oil', 'Currencies & commodities', '$/barrel', ''),
                                           ('CBBTCUSD', 'btc', 'Bitcoin', 'Currencies & commodities', '$', 'Highly volatile; for context only')]:
     if sid in S:
-        r = market_row(key, name, group, S[sid], unit, note)
+        r = market_row(key, name, group, S[sid], unit, (note + ' ' if note else '') + (f'(today from {SOURCE[sid]}: FRED unavailable)' if sid in SOURCE else ''))
         if r: mk.append(r)
 if mk:
     # keep last known rows for any market whose source failed today, so a failed download never removes it
