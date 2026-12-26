@@ -22,9 +22,8 @@ Your memory between runs. Keep under two pages; merge or delete outdated lines.
 3. Python: `python3 -m py_compile scripts/*.py`. For pipeline changes dispatch a real weekly run (REST command above) and check it commits sensible data.
 
 ## Dashboard sync
-- Upload a changed data file: Artifact publish (url above, asset: true, file_path; one file per call) → returns /_blob/<id>.
-- Then one ArtifactData batch: update datasets/<name> with source {kind:"file", url:"/_blob/<id>", name:"<name>.json"}, updated {at, by:"Claude"}, if_version from a fresh `list` of collection datasets.
-- Page: `python3 tools/dash_page.py /tmp/page_doc.json` (light minify; the dashboard caps one document at 256 KiB), then set files/index.html from that file with if_version. Check its output with page_test.js (`--html` writes the minified page).
+- Content lives in the dashboard's database (slug 732ef0dd-c00c-43eb-902a-af53638a4c7e). `db_list datasets` (as_file) gives each doc's version and updated.at; `upload_asset` (≤25 JSON files a call) returns /_blob/<id> per sha256; then one `db_write_files` call (op update, ≤50 files) sets datasets/<name> {source:{kind:"file",url,name}, updated:{at,by:"Claude"}} with ifVersion. Map blob ids to files by sha256 (26 Dec: 26 files in 3 calls).
+- Page: `python3 tools/dash_page.py <scratch>/page_doc.json --html <scratch>/page_min.html` (light minify; 256 KiB cap), `node tools/test/page_test.js <scratch>/page_min.html` → NO ERRORS, then `db_write_files` op set files/index.html from page_doc.json ({text}) with its version from db_get.
 - The Saturday 10:57 Helsinki task "IndexPilot weekly pick" syncs datasets and messages the user; if you change a data file name or format, update its prompt (scheduled task trig_01Qxph4Y6DKzJdtsojazZdV3) and say so in the report.
 
 ## Lessons
@@ -42,7 +41,6 @@ Your memory between runs. Keep under two pages; merge or delete outdated lines.
 - The old 52-week rule's best variant (10-point buffer) won on ETFs but lost on regional data: single-data-set winners are usually luck.
 - The meter looked sensible but had zero predictive value since 1927: test any "timing" idea against simply staying invested.
 - Keep wording honest: when a rule trails a benchmark (e.g. regional pick 9.8% vs North America 11.0%), say so on the site.
-- Dashboard tools now: content lives in the artifact's database (slug 732ef0dd-c00c-43eb-902a-af53638a4c7e): db_list datasets (as_file), upload_asset for the JSON files (≤25 a call), db_write_files / db_write to update datasets/<name> source.url and updated.at. The page document is files/index.html.
 - Sync check (5 min, do it first; list with out_dir writes empty '.<name>,by-others' marker files next to the JSON: skip dotfiles): list collection datasets with out_dir, take each doc's updated.at, diff docs/data/<name>.json against `git rev-list -1 --before=<at> HEAD` (skip names without a docs/data file), then cmp one blob; NEED 0 → skip the sync (21 Nov: the 08:57 task had synced everything). meta.json 'updated' changes every run even without content changes, so never sync by it.
 - The "IndexPilot weekly pick" task (08:57 UTC) syncs after the early-Saturday roll since 2026-11-07 (check by reading one blob with Artifact read path=<blob id> and cmp with the repo file). Any rerun you dispatch afterwards changes ~20 files again: re-sync them all.
 - Research variants belong in the pipeline (a new key in ip_variants / hist_rotation_variants) so Method can bind its numbers with data-source; check them first with a standalone script in tools/research/ (research.py can't be imported here: it runs on import and French is blocked).
