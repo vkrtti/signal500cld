@@ -1,5 +1,12 @@
 # Changelog (newest first)
 
+## 2026-12-26
+- Health: all runs this week succeeded and the weekday crons fired (02:30–03:27 UTC). The 22 Dec run redid the 18 Dec fallback roll on FRED data (last_roll fallbacks {}, meter +56; research_data/fred/ filled), closing backlog P1. But the weekly roll failed (annotation on a green run): Friday 25 Dec is a Xetra holiday, and the roll waited for Friday closes until Sunday. The 08:57 weekly-pick task therefore synced and messaged last week's decision (fourth time).
+- Fix (indexpilot.py, update.yml): xetra_holiday() (1 Jan, Good Friday, Easter Monday, 1 May, 24–26 and 31 Dec); a holiday Friday is decided at once on the week's last session; the workflow counts any decision inside the week as that week's roll (else weekend crons would redo it). Your plan dates follow week_of. Roll dispatched 10:50 UTC: decided Thu 24 Dec, MSCI World unchanged (score 1.40 vs S&P 500 1.36), €60, meter +61; only the new weekly_history row changed; no NaN.
+- Bug exposed by that roll and fixed: free_money_live looked up the keepers and the long/short ledger by the Friday label, so the holiday week had Keepers A/B = null. Lookups now go through the session date; rerun filled it (Keepers −35.14%).
+- Headlines (backlog P3): news.py drops personal-finance advice columns (Moneyist, 'my bank account', 'Is it fair to…'), celebrity property stories, market-cap and price-forecast pages and product 'official site' pages (8 of 64 titles, two were the Overview's top headlines).
+- Method: the weekly routine explains holiday Fridays.
+
 ## 2026-12-19
 - Health: FRED (Federal Reserve data) was down all day. The Friday cron (fired Sat 01:31 UTC) tried the roll, waited 26 min on FRED and skipped it; the 08:57 weekly-pick task then synced and messaged last week's data (third time). No gauges or markets had updated since 18 Dec.
 - Fix (update.py): FRED circuit breaker and a second pass; Yahoo (yfinance) fallback for market series (S&P 500, VIX, indexes, EUR/USD, Brent, bitcoin), marked on the Markets page; our own FRED copy of the roll's series in research_data/fred/ (filled on the next weekly run with FRED up); the roll only uses FRED (or our copy) for NFCI, Sahm and the yield curve; research_data/last_roll.json records fallbacks and scheduled weekend and weekday runs redo a roll that used any. Error annotations now name the missing series.

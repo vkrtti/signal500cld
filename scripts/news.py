@@ -41,7 +41,9 @@ NOISE = re.compile(r"\bmy (husband|wife|mother|father|mom|dad|brother|sister|son
                    r"|\bmy price target\b|\bI find (it|them)\b"
                    # 19 Dec 2026: tokenized-stock pages, forum pages, call transcripts, generic score/analysis blurbs, bank-staff enforcement notices
                    r"|tokenized stock|stock forum|earnings call transcript|\bGF Score\b|- stock analysis\s*$|\bstock analysis\s*$"
-                   r"|\b(out|under)performs \w+ when compared to competitors|\benforcement actions? (with|against)\b|termination of enforcement action", re.I)
+                   r"|\b(out|under)performs \w+ when compared to competitors|\benforcement actions? (with|against)\b|termination of enforcement action"
+                   # 26 Dec 2026: personal-finance advice columns, celebrity homes, market-cap and forecast pages, product 'official site' pages
+                   r"|\bmy (bank account|life savings|loan)\b|\bmoneyist\b|^is it fair to\b|\bproperty portfolio\b|\bmarket cap\s*[–-]\s|stock price forecast|\bofficial site\b", re.I)
 
 
 def parse_date(s):
