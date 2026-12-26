@@ -70,6 +70,13 @@ def download(tickers, start, log, offline=None, chunk=80):
     return df
 
 
+def xetra_holiday(d):
+    """Xetra (Frankfurt) trading holidays: 1 Jan, Good Friday, Easter Monday, 1 May, 24-26 Dec, 31 Dec."""
+    from dateutil.easter import easter
+    d = pd.Timestamp(d).date(); e = easter(d.year)
+    return (d.month, d.day) in {(1, 1), (5, 1), (12, 24), (12, 25), (12, 26), (12, 31)} or d in (e - dt.timedelta(days=2), e + dt.timedelta(days=1))
+
+
 def weekly(df):
     """Last close of each week (weeks end Friday)."""
     return df.resample('W-FRI').last().ffill(limit=2)
@@ -307,8 +314,14 @@ def run(S, D, research, fin, cons, log, offline=None):
     last_trading = daily.index[daily.index <= date][-1]
     # Friday's ETF closes not published yet (seen 2026-10-17: an all-empty Friday row at 09:48 UTC Saturday): don't decide on
     # Thursday's close under Friday's date. On Sunday (or later) a still-missing Friday is treated as an exchange holiday.
-    if not offline and last_trading < date and dt.datetime.now(dt.timezone.utc).date() <= (date + pd.Timedelta(days=1)).date():
-        raise RuntimeError(f"Friday {date.date()} ETF closes not published yet (latest {last_trading.date()}); retry later")
+    # A Friday that is a Xetra holiday (25 Dec 2026, 1 Jan 2027, Good Friday) has no closes to wait for: decide on the last
+    # session of that week at once (decided_on is then that day, e.g. 2026-12-24). Before 26 Dec 2026 the roll waited for Sunday.
+    expect = date
+    while expect.weekday() > 4 or xetra_holiday(expect): expect -= pd.Timedelta(days=1)
+    have = daily['world'].dropna().index
+    if not offline and (have.empty or have[-1] < expect) and dt.datetime.now(dt.timezone.utc).date() <= (date + pd.Timedelta(days=1)).date():
+        raise RuntimeError(f"Friday {date.date()} ETF closes not published yet (latest {last_trading.date()}; expected {expect.date()}); retry later")
+    if expect < date: log(f'{date.date()} is an exchange holiday: deciding on the last session of the week ({last_trading.date()})')
     dstr = last_trading.strftime('%Y-%m-%d')
     week_of = (last_trading.date() + dt.timedelta(days=(7 - last_trading.weekday()) % 7 or 7)).isoformat()
     log('IndexPilot week', dstr, '->', week_of)

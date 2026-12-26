@@ -43,17 +43,19 @@ jobs:
           # late-firing Saturday/Sunday crons used to redo the roll hours after the dashboard sync. Manual weekly=true always rolls.
           if [ "$W" = "true" ] && [ "${{ github.event_name }}" = "schedule" ]; then
             FRI=$(date -u -d "$(( ($(date -u +%u) + 2) % 7 )) days ago" +%F)
-            DONE=$(python3 -c "import json;print(json.load(open('docs/data/weekly_now.json'))[-1].get('decided_on',''))" 2>/dev/null || true)
+            WK=$(date -u -d "$FRI -6 days" +%F)   # a holiday Friday is decided on that week's last session (e.g. 2026-12-24)
+            DONE=$(python3 -c "import json;d=json.load(open('docs/data/weekly_now.json'))[-1].get('decided_on','');print('$FRI' if '$WK'<=d<='$FRI' else d)" 2>/dev/null || true)
             # ...unless that roll had to use fallback data (research_data/last_roll.json; a roll without the record is redone once)
-            CLEAN=$(python3 -c "import json;r=json.load(open('research_data/last_roll.json'));print('yes' if r.get('decided_on')=='$FRI' and not r.get('fallbacks') else 'no')" 2>/dev/null || echo no)
+            CLEAN=$(python3 -c "import json;r=json.load(open('research_data/last_roll.json'));print('yes' if '$WK'<=r.get('decided_on','')<='$FRI' and not r.get('fallbacks') else 'no')" 2>/dev/null || echo no)
             if [ "$DONE" = "$FRI" ] && [ "$CLEAN" = "yes" ]; then W=false; echo "weekly roll for $FRI already done; daily update only"; fi
           fi
           # Repair: a scheduled weekday run redoes the latest Friday's roll if it had to use fallback data (FRED outage,
           # 19 Dec 2026). Same Friday = same decision date: the demo and Free Money restart from their saved 'prev'.
           if [ "$W" = "false" ] && [ "${{ github.event_name }}" = "schedule" ]; then
             FRI=$(date -u -d "$(( ($(date -u +%u) + 2) % 7 )) days ago" +%F)
-            DONE=$(python3 -c "import json;print(json.load(open('docs/data/weekly_now.json'))[-1].get('decided_on',''))" 2>/dev/null || true)
-            CLEAN=$(python3 -c "import json;r=json.load(open('research_data/last_roll.json'));print('yes' if r.get('decided_on')=='$FRI' and not r.get('fallbacks') else 'no')" 2>/dev/null || echo no)
+            WK=$(date -u -d "$FRI -6 days" +%F)   # a holiday Friday is decided on that week's last session (e.g. 2026-12-24)
+            DONE=$(python3 -c "import json;d=json.load(open('docs/data/weekly_now.json'))[-1].get('decided_on','');print('$FRI' if '$WK'<=d<='$FRI' else d)" 2>/dev/null || true)
+            CLEAN=$(python3 -c "import json;r=json.load(open('research_data/last_roll.json'));print('yes' if '$WK'<=r.get('decided_on','')<='$FRI' and not r.get('fallbacks') else 'no')" 2>/dev/null || echo no)
             if [ "$DONE" = "$FRI" ] && [ "$CLEAN" = "no" ]; then W=true; echo "redoing the $FRI roll: it used fallback data"; fi
           fi
           echo "weekly=$W" >> "$GITHUB_OUTPUT"; echo "weekly=$W (UTC weekday $(date -u +%u))"

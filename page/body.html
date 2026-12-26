@@ -1932,7 +1932,7 @@ dash.calc('lr_dec_reg', {
     const steps = [];
     steps.push(step(['Buy ', b('€' + w.amount), ' of ', b(w.pick_index)], [
       [`${w.pick_fund} (${w.pick_etf}). At your bank or broker, search for the ISIN `, b(w.pick_isin), ' ', copy, ` and buy for about €${w.amount}. If your broker only sells whole shares, buy the number closest to €${w.amount}.`],
-      [`When: any day from ${D(w.decided_on, 3)}. The decision uses the close of ${D(w.decided_on, 0)}; small price moves during the week don't matter.`]], null, 'main'));
+      [`When: any day from ${D(w.week_of, 0)}. The decision uses the close of ${D(w.decided_on, 0)}; small price moves during the week don't matter.`]], null, 'main'));
     const sellTitle = w.switched ? `New index: from now on buy ${w.pick_index}` : 'Sell nothing';
     const sellText = w.switched ? `The pick changed from ${w.prev_pick} to ${w.pick_index}. Keep what you bought before; just put new money into ${w.pick_index}.` : w.rule_change_from ? `Keep everything you own. (The rule was improved this week, so ${w.pick_index} replaces ${w.rule_change_from} for new money; nothing needs selling.)` : 'Keep everything you already own. This plan never asks you to sell the index fund: you only add to it each week.';
     steps.push(step(sellTitle, [sellText]));
@@ -1948,7 +1948,7 @@ dash.calc('lr_dec_reg', {
       more.appendChild(ul);
       steps.push(step(['3 stocks, if you want them', t], ['Skip this if you are new: the index fund above is the whole plan. Three single stocks swing far more than an index' + (fl && fl.keep != null ? ` (live since 9 Oct: these Keepers ${pct(fl.keep, 1)}, the index pick ${pct(fl.rule, 1)})` : '') + '. Only use money you can afford to lose.'], more));
     }
-    steps.push(step(`Check back ${D(w.decided_on, 8)}`, ['The site makes a new decision every Saturday morning from Friday\'s close. Then repeat: buy the amount shown, sell only what the list says.']));
+    steps.push(step(`Check back ${D(w.week_of, 5)}`, ['The site makes a new decision every Saturday morning from Friday\'s close (from the last session of the week when Friday is an exchange holiday). Then repeat: buy the amount shown, sell only what the list says.']));
     ol.replaceChildren(...steps);
     const bu = SX.rows('ip_buying') || [], st = SX.rows('sim_strategies') || []; const g = (k) => bu.find((r) => r.key === k), q = (k) => st.find((r) => r.key === k);
     if (g('rule_pick') && g('rule_us')) document.getElementById('plan-why').textContent = `It's the best plan we found on the data we have. Buying weekly like this into the pick made ${g('rule_pick').irr}% a year from 2012 to today, against ${g('rule_us').irr}% into the S&P 500 and ${g('rule_world').irr}% into MSCI World (backtest, before costs).` + (q('ndx') ? ` Holding only the Nasdaq-100 did even better (${q('ndx').cagr}% a year as a one-off), but that is only clear in hindsight; the plan moves to whichever market leads.` : '') + (() => { const hr = SX.rows('hist_rotation') || []; const a = hr.find((r) => r.key === 'pick'), b_ = hr.find((r) => r.key === 'US'); return a && b_ ? ` On 35 years of regional data the same rule made ${a.cagr}% a year against ${b_.cagr}% for simply holding North America, so the edge is not a sure thing.` : ''; })() + ' Results can be worse in the future, and you can lose money. Not financial advice.';
