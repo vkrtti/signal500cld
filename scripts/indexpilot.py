@@ -832,6 +832,15 @@ def run(S, D, research, fin, cons, log, offline=None):
     # all lines after 0.2% per trade: the weekly long/short closes and reopens every position (2 trades a week = 0.4%);
     # the rule and the S&P 500 pay 0.2% once when bought; the keepers pay 0.2% on each buy and sell (inside vstep)
     hA = {h['date']: h for h in (VA or {}).get('hist', [])}; hB = {h['date']: h for h in (VB or {}).get('hist', [])}
+    # weekly_history rows carry the Friday label; the ledgers and the keepers carry the decision day, which is the week's
+    # last session when Friday is an exchange holiday (week of 25 Dec 2026 decided on 24 Dec). Look both up by the session.
+    sess = lambda w_: daily.index[daily.index <= pd.Timestamp(w_)][-1].strftime('%Y-%m-%d')
+    for d_ in [h['week'] for h in weekly_history if h['week'] >= LIVE_START]:
+        s_ = sess(d_)
+        if s_ != d_:
+            if s_ in hA: hA.setdefault(d_, hA[s_])
+            if s_ in hB: hB.setdefault(d_, hB[s_])
+            if s_ in ex_by: ex_by.setdefault(d_, ex_by[s_])
     fm, ce, cl, cs, cr, cu = [], 1.0, 1.0, 1.0, 1 - COST_, 1 - COST_
     if lw: fm.append(dict(date=lw[0]['week'], free_money=0.0, long_only=0.0, short_only=0.0, keep=hA.get(lw[0]['week'], {}).get('pct'), keep_trend=hB.get(lw[0]['week'], {}).get('pct'),
                           guard=hB.get(lw[0]['week'], {}).get('guard'), rule=round((cr - 1) * 100, 2), sp500=round((cu - 1) * 100, 2),
