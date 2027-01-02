@@ -2,7 +2,8 @@
 Re-rank every run. Format: [priority] title — benefit / effort / notes. Move done items to CHANGELOG.md.
 
 ## Fixes and small wins
-- [P1] Next run (2 Jan 2027): Friday 1 Jan is a Xetra holiday and 31 Dec too: confirm the roll ran early Saturday, decided on 30 Dec (or 31 Dec if only IEMA.AS traded) and that free_money_live's row has Keepers values. Good Friday 26 Mar 2027 is the next one — reliability / tiny.
+- [P2] Markets EUR/USD now tops up from ECB; Brent (FRED DCOILBRENTEU, EIA) also lags ~3 days. Consider a Yahoo BZ=F top-up like ^GSPC — freshness / tiny.
+- [P3] Good Friday 26 Mar 2027 (Easter Monday 29 Mar): confirm the roll decides on Thursday 25 Mar (check decided_on and that free_money_live's row has Keepers values) — reliability / tiny.
 - [P2] Keyless second source for NFCI and the Sahm rule that is actually current (Chicago Fed csv and DBnomics BLS were stale on 19 Dec). Candidate: ALFRED/FRED mirrors only; check last dates before trusting — reliability / medium.
 - [P1] Owner decision: the 08:57 UTC 'IndexPilot weekly pick' task has messaged stale data four times (5, 12, 19, 26 Dec). Proposed fix (needs the owner, it is that task's prompt): its STEP 1 dispatches the weekly roll by REST when weekly_now.decided_on is not the latest Friday and waits for it to finish. Until then this admin run dispatches it — reliability / tiny.
 - [P1] Owner decision: weekly_history's 20 Nov row says €100→€200 (published €100; rewritten by the 28 Nov roll before rows were frozen). live_vs_sp500 counts €200. Restoring it would rewrite a history file, so only on the owner's say-so — correctness / tiny.
@@ -25,7 +26,7 @@ Re-rank every run. Format: [priority] title — benefit / effort / notes. Move d
 - [R0c] After ~13 live weeks: do higher stock scores or the 'very jumpy' flag predict next-week returns of the picks?
 
 ## Research questions (first Saturday of the month; log in EXPERIMENTS.csv before running)
-- [R7] (Next: 2027-01-02.) Free Money Keepers stand-in: sell rule −25% from peak vs −15% / none, on US momentum deciles 1927+ and the developed ex-US momentum portfolios 1991+ (two data sets) — needs a research.py download.
+- [R8] (Next: 2027-02-06.) Index pick: 52-week score with a 1-month skip (12-1, as in stock momentum) vs the current 52-week; testable on ETF weekly and regional monthly data (no downloads); pre-register before running — return / small.
 - [R3] Stock score variants (12-1 vs 6-1 momentum, adding low volatility): postponed 5 Dec. French has no 6-1 sorts; low-vol only as US variance deciles from 1963 (50/50 blend with the top momentum decile is the testable proxy; needs a research.py download).
-- [R4] Demo stock count: 3 vs 5 stocks (French decile data as proxy).
+- [R4] Demo stock count: 3 vs 5 stocks. French deciles cannot test it (portfolios, not stocks); needs stock-level history (survivorship-biased if only current S&P 500 members): low priority.
 - [R5] Weekly amount tiers vs flat amount on 1927+ US data (2012–today: 13.2% vs 13.1% IRR, no real edge).
