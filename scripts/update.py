@@ -152,6 +152,24 @@ if 'SP500' in S and 'SP500' not in SOURCE and not args.offline:
             S['SP500'] = pd.concat([S['SP500'], add]).sort_index(); log('SP500 topped up from ^GSPC', [d.date().isoformat() for d in add.index])
     except Exception as e:
         log('WARN ^GSPC top-up', e)
+# FRED's DEXUSEU (Federal Reserve H.10) lags about a week. Top it up with the ECB euro reference rate (14:15 CET, free and
+# keyless; last 90 days) for the days after FRED's last date. Used for the markets table only (the roll's FX comes from Yahoo).
+ECB_TOPUP = []
+if 'DEXUSEU' in S and 'DEXUSEU' not in SOURCE and not args.offline:
+    try:
+        import re, urllib.request
+        x = urllib.request.urlopen('https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml', timeout=20).read().decode()
+        ecb = {}
+        for day, body in re.findall(r"<Cube time=['\"](\d{4}-\d{2}-\d{2})['\"]>(.*?)</Cube>", x, re.S):
+            m_ = re.search(r"currency=['\"]USD['\"] rate=['\"]([0-9.]+)['\"]", body)
+            if m_: ecb[pd.Timestamp(day)] = float(m_.group(1))
+        add = pd.Series(ecb).sort_index()
+        add = add[(add.index > S['DEXUSEU'].index[-1]) & (add.index < TODAY)]
+        if len(add):
+            S['DEXUSEU'] = pd.concat([S['DEXUSEU'], add]).sort_index(); ECB_TOPUP = [d.date().isoformat() for d in add.index]
+            log('DEXUSEU topped up from ECB reference rates', ECB_TOPUP)
+    except Exception as e:
+        log('WARN ECB EUR/USD top-up', e)
 # refresh our copy of the roll's series (weekly runs, or when a copy is missing) from FRED data only, so it stays the official series
 if not args.offline:
     os.makedirs(FRED_CACHE, exist_ok=True)
@@ -235,7 +253,7 @@ for sid, key, name, group, unit, note in [('NASDAQCOM', 'nasdaq', 'Nasdaq Compos
                                           ('DTWEXBGS', 'usd', 'US dollar index (broad)', 'Currencies & commodities', 'index', ''), ('DCOILBRENTEU', 'brent', 'Brent crude oil', 'Currencies & commodities', '$/barrel', ''),
                                           ('CBBTCUSD', 'btc', 'Bitcoin', 'Currencies & commodities', '$', 'Highly volatile; for context only')]:
     if sid in S:
-        r = market_row(key, name, group, S[sid], unit, (note + ' ' if note else '') + (f'(today from {SOURCE[sid]}: FRED unavailable)' if sid in SOURCE else ''))
+        r = market_row(key, name, group, S[sid], unit, (note + ' ' if note else '') + (f'(today from {SOURCE[sid]}: FRED unavailable)' if sid in SOURCE else '') + ('(latest days: ECB reference rate)' if sid == 'DEXUSEU' and ECB_TOPUP else ''))
         if r: mk.append(r)
 if mk:
     # keep last known rows for any market whose source failed today, so a failed download never removes it

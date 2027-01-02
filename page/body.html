@@ -1932,7 +1932,7 @@ dash.calc('lr_dec_reg', {
     const steps = [];
     steps.push(step(['Buy ', b('€' + w.amount), ' of ', b(w.pick_index)], [
       [`${w.pick_fund} (${w.pick_etf}). At your bank or broker, search for the ISIN `, b(w.pick_isin), ' ', copy, ` and buy for about €${w.amount}. If your broker only sells whole shares, buy the number closest to €${w.amount}.`],
-      [`When: any day from ${D(w.week_of, 0)}. The decision uses the close of ${D(w.decided_on, 0)}; small price moves during the week don't matter.`]], null, 'main'));
+      [`When: any day from ${D(w.week_of, 0)}. The decision uses the week's last closing prices (up to ${D(w.decided_on, 0)}; on exchange holidays the day before); small price moves during the week don't matter.`]], null, 'main'));
     const sellTitle = w.switched ? `New index: from now on buy ${w.pick_index}` : 'Sell nothing';
     const sellText = w.switched ? `The pick changed from ${w.prev_pick} to ${w.pick_index}. Keep what you bought before; just put new money into ${w.pick_index}.` : w.rule_change_from ? `Keep everything you own. (The rule was improved this week, so ${w.pick_index} replaces ${w.rule_change_from} for new money; nothing needs selling.)` : 'Keep everything you already own. This plan never asks you to sell the index fund: you only add to it each week.';
     steps.push(step(sellTitle, [sellText]));
@@ -2216,7 +2216,7 @@ dash.calc('lr_dec_reg', {
     },
     updated() {
       const w = rowsOf('weekly_now')[0]; const m = rowsOf('markets')[0];
-      return { text: `The weekly decision uses the close of ${w ? w.decided_on : '—'} and is redone every Saturday morning (06:00 UTC). Market data and headlines refresh every weekday after the US close${m ? ` (latest market data: ${m.date})` : ''}. If the date at the top is more than a week old, the update job didn't run.` };
+      return { text: `The weekly decision uses the close of ${w ? w.decided_on : '—'} and is made once a week after Friday's close (usually by Saturday morning, UTC). Market data and headlines refresh every weekday after the US close${m ? ` (latest market data: ${m.date})` : ''}. If the date at the top is more than a week old, the update job didn't run.` };
     },
     score() {
       const ir = rowsOf('index_rank'); if (!ir.length) return null;

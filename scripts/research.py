@@ -288,6 +288,19 @@ def rotation(df):
             mlv = (1 + md['mkt']).cumprod(); up_ = (mlv >= mlv.rolling(10).mean()).shift(1).fillna(True).astype(bool)   # trend known at the previous month end
             md['lt'] = np.where(up_, md['hi'], md['rf'])   # long top 10%, cash (T-bills) while the market is below its 10-month line
             glt = (1 + md.loc[common, 'lt']).cumprod()
+            # R7 (E021/E022, Jan 2027): drawdown stop on the top 10% (portfolio analog of the Keepers -25% per-stock line):
+            # at a month-end close >= stop below its running peak go to T-bills for the next month; back in after a
+            # month-end close above its 10-month average (peak restarts there); 0.2% per switch. Same as tools/research/r7_stop.py.
+            def stop_leg(stop):
+                hv, rv = md['hi'].values, md['rf'].values; ixv = np.cumprod(1 + hv); pk, inn, o = ixv[0], True, []
+                for t in range(len(hv)):
+                    r = hv[t] if inn else rv[t]; pk = max(pk, ixv[t]); new = inn
+                    if inn and ixv[t] <= pk * (1 - stop): new = False
+                    elif not inn and t >= 9 and ixv[t] > ixv[max(0, t - 9):t + 1].mean(): new, pk = True, ixv[t]
+                    if new != inn: r -= 0.002
+                    o.append(r); inn = new
+                return pd.Series(o, index=md.index)
+            md['s25'], md['s15'] = stop_leg(0.25), stop_leg(0.15)
             start = d.index[list(d.index).index(common[0]) - 1]
             g4 = lambda v: float(f'{v:.4g}')
             save('free_money_proxy', [dict(month=start, free_money=1.0, long_only=1.0, short_only=1.0, long_trend=1.0, rule=1.0, us=1.0)] + [dict(month=m, free_money=g4(gf[m]), long_only=g4(gl[m]), short_only=g4(gs[m]), long_trend=g4(glt[m]), rule=g4(gp2[m]), us=g4(gu2[m])) for m in common],
@@ -295,12 +308,16 @@ def rotation(df):
             def stat(key, nm, r, per):
                 eq = (1 + r).cumprod(); yr = (1 + r).groupby(r.index.str[:4]).prod() - 1; full = yr[yr.index < r.index[-1][:4]]
                 full = full[full.index > r.index[0][:4]] if r.index[0][4:] != '01' else full
+                h_ = len(r) // 2; cg1 = lambda x: round((float((1 + x).prod()) ** (12 / len(x)) - 1) * 100, 1)
+                sh1 = lambda x: round(float((x - md['rf'].loc[x.index]).mean() / (x - md['rf'].loc[x.index]).std() * np.sqrt(12)), 2)
                 return dict(key=key, strategy=nm, period=per, cagr=round((float(eq.iloc[-1]) ** (12 / len(r)) - 1) * 100, 1), vol=round(float(r.std() * np.sqrt(12) * 100), 1),
+                            sharpe=sh1(r), h1_cagr=cg1(r.iloc[:h_]), h2_cagr=cg1(r.iloc[h_:]), h1_sharpe=sh1(r.iloc[:h_]), h2_sharpe=sh1(r.iloc[h_:]), split=str(r.index[h_]),
                             max_dd=round(float((eq / eq.cummax() - 1).min()) * 100, 1), worst_year=round(float(full.min()) * 100, 1), worst_year_when=str(full.idxmin()),
                             best_year=round(float(full.max()) * 100, 1), pos_years=round(float((full > 0).mean()) * 100))
             allm = md['fm'].dropna(); per0 = allm.index[0][:4] + '–today'
             save('free_money_proxy_stats', [stat('fm_all', 'Free Money stand-in (US momentum long/short)', allm, per0), stat('long_all', 'Long only: top 10% momentum', md['hi'].loc[allm.index], per0),
                                             stat('short_all', 'Short only: bottom 10% momentum', -md['lo'].loc[allm.index], per0), stat('long_trend_all', 'Long only + trend guard', md['lt'].loc[allm.index].iloc[10:], per0), stat('mkt_all', 'US stock market', md['mkt'].loc[allm.index], per0),
+                                            stat('long_stop25_all', 'Long only + 25% stop (tested Jan 2027)', md['s25'].loc[allm.index], per0), stat('long_stop15_all', 'Long only + 15% stop (tested Jan 2027)', md['s15'].loc[allm.index], per0),
                                             stat('fm', 'Free Money stand-in (US momentum long/short)', fmr, '1991–today'), stat('long', 'Long only: top 10% momentum', md.loc[common, 'hi'], '1991–today'),
                                             stat('short', 'Short only: bottom 10% momentum', -md.loc[common, 'lo'], '1991–today'), stat('long_trend', 'Long only + trend guard', md.loc[common, 'lt'], '1991–today'), stat('rule', 'IndexPilot rule (regions)', pr.loc[common], '1991–today'),
                                             stat('us', 'North America ≈ S&P 500', na.loc[common], '1991–today')],
